@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Documentation
+
+- Add `--help` text to every option across all offline CLI commands, listing allowed values for
+  `export --format`, `harbor-export --split`, `review-record --decision`, `plan-recipe --mode`, and
+  `plan-recipe --stratum` (#75).
+
 ## 0.4.0
 
 Version 0.4.0 adds `audit-trace`, which replays what agents actually did against the declared policy,
