@@ -2,12 +2,47 @@ import json
 import tomllib
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from decision_forge.cli import app
 from decision_forge.harness import export_harbor, replay
 from decision_forge.io import write_json
 from decision_forge.pipeline import build, load_run
+
+OFFLINE_COMMANDS = (
+    "schema",
+    "validate",
+    "build",
+    "export",
+    "impact",
+    "audit-trace",
+    "replay",
+    "harbor-export",
+    "ingest",
+    "review-status",
+    "review-record",
+    "evaluate-extraction",
+    "evaluate-decisions",
+    "workflow-grade",
+    "events-ingest",
+    "feedback-plan",
+    "update",
+    "lineage",
+    "orchestrate",
+    "designer-process",
+    "transform",
+    "plan-recipe",
+    "dedup",
+)
+
+FIXED_VALUE_OPTIONS = [
+    ("export", "--format", ("typed", "sft", "canonical", "decision")),
+    ("harbor-export", "--split", ("train", "development", "test")),
+    ("review-record", "--decision", ("accepted", "rejected")),
+    ("plan-recipe", "--mode", ("uniform_cells", "explicit")),
+    ("plan-recipe", "--stratum", ("routine", "boundary", "change", "feedback")),
+]
 
 
 def test_cli_full_offline_workflow(example_path, tmp_path):
@@ -115,4 +150,75 @@ def test_commands_report_missing_inputs_as_errors_not_tracebacks(tmp_path, argum
     result = CliRunner().invoke(app, values)
     assert result.exit_code == 1, result.output
     assert "Error:" in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
+def test_offline_commands_document_every_option():
+    root = typer.main.get_command(app)
+    assert set(OFFLINE_COMMANDS) <= set(root.commands)
+    missing = [
+        (command_name, param.opts)
+        for command_name in OFFLINE_COMMANDS
+        for param in root.commands[command_name].params
+        if param.param_type_name == "option" and not (param.help and param.help.strip())
+    ]
+    assert missing == []
+
+
+@pytest.mark.parametrize("command_name", OFFLINE_COMMANDS)
+def test_offline_commands_render_help(command_name):
+    result = CliRunner().invoke(app, [command_name, "--help"])
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize(("command_name", "option_flag", "expected_values"), FIXED_VALUE_OPTIONS)
+def test_fixed_value_options_list_allowed_values_in_help(command_name, option_flag, expected_values):
+    root = typer.main.get_command(app)
+    option = next(
+        param
+        for param in root.commands[command_name].params
+        if param.param_type_name == "option" and option_flag in param.opts
+    )
+    assert option.help
+    for value in expected_values:
+        assert value in option.help
+
+    result = CliRunner().invoke(app, [command_name, "--help"], env={"COLUMNS": "200"})
+    assert result.exit_code == 0, result.output
+    normalized = " ".join(result.output.replace("│", " ").split())
+    for value in expected_values:
+        assert value in normalized
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (["export", "{tmp}/run", "--output", "{tmp}/out", "--format", "unknown"], "Format must be"),
+        (["harbor-export", "{tmp}/run", "--output", "{tmp}/out", "--split", "unknown"], "Choose train"),
+        (
+            [
+                "review-record",
+                "{tmp}/project.json",
+                "--item",
+                "rule:1",
+                "--decision",
+                "unknown",
+                "--reviewer",
+                "reviewer",
+                "--reason",
+                "reason",
+                "--fingerprint",
+                "abc",
+            ],
+            "Decision must be",
+        ),
+        (["plan-recipe", "{tmp}/project.yaml", "--output", "{tmp}/plan", "--mode", "unknown"], "Choose uniform_cells"),
+    ],
+    ids=["export-format", "harbor-export-split", "review-record-decision", "plan-recipe-mode"],
+)
+def test_fixed_value_options_reject_invalid_values_with_exit_code_1(tmp_path, arguments, message):
+    values = [argument.format(tmp=tmp_path) for argument in arguments]
+    result = CliRunner().invoke(app, values)
+    assert result.exit_code == 1, result.output
+    assert f"Error: {message}" in result.output
     assert isinstance(result.exception, SystemExit)

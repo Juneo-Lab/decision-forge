@@ -82,7 +82,9 @@ def version() -> None:
 
 
 @app.command()
-def schema(output: Path | None = None) -> None:
+def schema(
+    output: Annotated[Path | None, typer.Option(help="Write the schema JSON to this file instead of stdout.")] = None,
+) -> None:
     """Export the versioned project JSON Schema."""
     if output:
         write_json(output, Project.model_json_schema())
@@ -110,8 +112,8 @@ def validate(spec: Path) -> None:
 @app.command("build")
 def build_command(
     spec: Path,
-    output: Annotated[Path, typer.Option("--output", "-o")],
-    cache: Path | None = None,
+    output: Annotated[Path, typer.Option("--output", "-o", help="Output directory for the built dataset and report.")],
+    cache: Annotated[Path | None, typer.Option(help="Directory for reusable scenario build caches.")] = None,
     recipe_plan: Annotated[Path | None, typer.Option(help="Plan produced by plan-recipe.")] = None,
     expansion: Annotated[Path | None, typer.Option(help="Verified synthesis directory.")] = None,
     near_duplicate_threshold: Annotated[
@@ -140,7 +142,11 @@ def build_command(
 
 
 @app.command("export")
-def export_command(run: Path, output: Annotated[Path, typer.Option("--output", "-o")], format: str = "typed") -> None:
+def export_command(
+    run: Path,
+    output: Annotated[Path, typer.Option("--output", "-o", help="Output directory for exported split files.")],
+    format: Annotated[str, typer.Option(help="Export format: typed, sft, canonical, or decision.")] = "typed",
+) -> None:
     """Export split-aware decision-probability, typed, SFT, or canonical training data."""
     with cli_errors():
         display(
@@ -160,7 +166,7 @@ def audit_trace_command(
     spec: Path,
     trace: Path,
     mapping: Annotated[Path, typer.Option(help="YAML mapping from tool names to decision nodes and state.")],
-    output: Path | None = None,
+    output: Annotated[Path | None, typer.Option(help="Write the full JSON audit report to this file.")] = None,
 ) -> None:
     """Replay recorded agent tool calls against the declared policy. Runs offline.
 
@@ -202,7 +208,11 @@ def compile_command(
 
 
 @app.command("replay")
-def replay_command(run: Path, predictions: Path, output: Path | None = None) -> None:
+def replay_command(
+    run: Path,
+    predictions: Path,
+    output: Annotated[Path | None, typer.Option(help="Write the full JSON replay report to this file.")] = None,
+) -> None:
     """Score recorded candidate choices against a verified decision dataset."""
     with cli_errors():
         result = replay(run, predictions)
@@ -214,9 +224,11 @@ def replay_command(run: Path, predictions: Path, output: Path | None = None) -> 
 @app.command("harbor-export")
 def harbor_export_command(
     run: Path,
-    output: Annotated[Path, typer.Option("--output", "-o")],
-    limit: int = 20,
-    split: str = "test",
+    output: Annotated[Path, typer.Option("--output", "-o", help="Output directory for generated Harbor task folders.")],
+    limit: Annotated[int, typer.Option(help="Maximum number of tasks to export.")] = 20,
+    split: Annotated[
+        str, typer.Option(help="Dataset split to sample tasks from: train, development, or test.")
+    ] = "test",
 ) -> None:
     """Create single-step decision task directories for Harbor."""
     with cli_errors():
@@ -227,7 +239,7 @@ def harbor_export_command(
 @app.command("ingest")
 def ingest_command(
     manifest: Path,
-    output: Annotated[Path, typer.Option("--output", "-o")],
+    output: Annotated[Path, typer.Option("--output", "-o", help="Output JSON file for normalized source documents.")],
     allow_external_ocr: Annotated[
         bool, typer.Option(help="Allow image transmission to the OCR endpoint in the manifest.")
     ] = False,
@@ -292,7 +304,10 @@ def compile_corpus_command(
 
 
 @app.command("review-status")
-def review_status_command(spec: Path, output: Path | None = None) -> None:
+def review_status_command(
+    spec: Path,
+    output: Annotated[Path | None, typer.Option(help="Write the full review status JSON to this file.")] = None,
+) -> None:
     """Inspect current rule/node reviews and observed rule conflicts; export details locally."""
     with cli_errors():
         status = review_status(spec)
@@ -312,11 +327,11 @@ def review_status_command(spec: Path, output: Path | None = None) -> None:
 @app.command("review-record")
 def review_record_command(
     spec: Path,
-    item: Annotated[str, typer.Option()],
-    decision: Annotated[str, typer.Option()],
-    reviewer: Annotated[str, typer.Option()],
-    reason: Annotated[str, typer.Option()],
-    fingerprint: Annotated[str, typer.Option()],
+    item: Annotated[str, typer.Option(help="Review item identifier shown by review-status.")],
+    decision: Annotated[str, typer.Option(help="Review verdict: accepted or rejected.")],
+    reviewer: Annotated[str, typer.Option(help="Reviewer name or identifier.")],
+    reason: Annotated[str, typer.Option(help="Rationale for the recorded review decision.")],
+    fingerprint: Annotated[str, typer.Option(help="Current item or queue fingerprint from review-status.")],
 ) -> None:
     """Record a named review against the exact fingerprint shown by review-status."""
     with cli_errors(Timeout):
@@ -326,7 +341,11 @@ def review_record_command(
 
 
 @app.command("evaluate-extraction")
-def evaluate_extraction_command(predicted: Path, reference: Path, output: Path | None = None) -> None:
+def evaluate_extraction_command(
+    predicted: Path,
+    reference: Path,
+    output: Annotated[Path | None, typer.Option(help="Write the extraction evaluation JSON to this file.")] = None,
+) -> None:
     """Compute exact source-span/kind metrics against a separately authored reference."""
     with cli_errors(KeyError, TypeError):
         result = extraction_metrics(read_json(predicted), read_json(reference))
@@ -336,7 +355,12 @@ def evaluate_extraction_command(predicted: Path, reference: Path, output: Path |
 
 
 @app.command("evaluate-decisions")
-def evaluate_decisions_command(spec: Path, reference: Path, bindings: Path, output: Path | None = None) -> None:
+def evaluate_decisions_command(
+    spec: Path,
+    reference: Path,
+    bindings: Path,
+    output: Annotated[Path | None, typer.Option(help="Write the decision evaluation JSON to this file.")] = None,
+) -> None:
     """Check compiled rule semantics against fixed model-neutral cases and explicit field bindings."""
     with cli_errors():
         project = load_project(spec)
@@ -401,7 +425,12 @@ def workflow_run_command(
 
 
 @app.command("workflow-grade")
-def workflow_grade_command(spec: Path, task: Path, trace: Path, output: Path | None = None) -> None:
+def workflow_grade_command(
+    spec: Path,
+    task: Path,
+    trace: Path,
+    output: Annotated[Path | None, typer.Option(help="Write the workflow grading report JSON to this file.")] = None,
+) -> None:
     """Recompute workflow utility and policy compliance from a recorded trace."""
     from decision_forge.workflows import WorkflowTask, grade_workflow
 
@@ -415,7 +444,10 @@ def workflow_grade_command(spec: Path, task: Path, trace: Path, output: Path | N
 
 
 @app.command("events-ingest")
-def events_ingest_command(events: Path, database: Annotated[Path, typer.Option()]) -> None:
+def events_ingest_command(
+    events: Path,
+    database: Annotated[Path, typer.Option(help="SQLite database file for runtime events.")],
+) -> None:
     """Append versioned runtime events atomically; repeated identical IDs are idempotent."""
     from decision_forge.feedback import RuntimeEvent, ingest_events
 
@@ -425,7 +457,11 @@ def events_ingest_command(events: Path, database: Annotated[Path, typer.Option()
 
 
 @app.command("feedback-plan")
-def feedback_plan_command(run: Path, database: Path, output: Annotated[Path, typer.Option()]) -> None:
+def feedback_plan_command(
+    run: Path,
+    database: Path,
+    output: Annotated[Path, typer.Option(help="Output JSON file for generated feedback requests.")],
+) -> None:
     """Create generation requests only from explicitly reviewed development errors."""
     from decision_forge.feedback import feedback_requests
 
@@ -437,7 +473,10 @@ def feedback_plan_command(run: Path, database: Path, output: Annotated[Path, typ
 
 @app.command("update")
 def update_command(
-    spec: Path, previous: Path, output: Annotated[Path, typer.Option()], cache: Path | None = None
+    spec: Path,
+    previous: Path,
+    output: Annotated[Path, typer.Option(help="Output directory for the updated dataset.")],
+    cache: Annotated[Path | None, typer.Option(help="Directory for reusable scenario build caches.")] = None,
 ) -> None:
     """Rebuild affected scenarios while freezing published train/development/test membership."""
     from decision_forge.feedback import update_dataset
@@ -447,7 +486,10 @@ def update_command(
 
 
 @app.command("lineage")
-def lineage_command(run: Path, output: Annotated[Path, typer.Option()]) -> None:
+def lineage_command(
+    run: Path,
+    output: Annotated[Path, typer.Option(help="Output JSON file for source, rule, and episode lineage.")],
+) -> None:
     """Export source-span, rule, scenario, and episode lineage for a completed dataset."""
     from decision_forge.feedback import lineage
 
@@ -460,9 +502,9 @@ def lineage_command(run: Path, output: Annotated[Path, typer.Option()]) -> None:
 @app.command("orchestrate")
 def orchestrate_command(
     spec: Path,
-    output: Annotated[Path, typer.Option()],
-    database: Annotated[Path, typer.Option()],
-    thread_id: Annotated[str, typer.Option()],
+    output: Annotated[Path, typer.Option(help="Output directory for orchestrated build and export artifacts.")],
+    database: Annotated[Path, typer.Option(help="SQLite database file for LangGraph checkpoints.")],
+    thread_id: Annotated[str, typer.Option(help="Checkpoint thread identifier for starting or resuming the job.")],
 ) -> None:
     """Run or resume a durable LangGraph review/build/export job (requires orchestration extra)."""
     from decision_forge.adapters import orchestrate
@@ -472,7 +514,10 @@ def orchestrate_command(
 
 
 @app.command("designer-process")
-def designer_process_command(run: Path, output: Annotated[Path, typer.Option()]) -> None:
+def designer_process_command(
+    run: Path,
+    output: Annotated[Path, typer.Option(help="Output directory for processed Data Designer records.")],
+) -> None:
     """Process ordered dataset seeds through the pinned Data Designer expression engine."""
     from decision_forge.adapters import designer_process
 
@@ -481,7 +526,12 @@ def designer_process_command(run: Path, output: Annotated[Path, typer.Option()])
 
 
 @app.command("transform")
-def transform_command(run: Path, episode_id: str, intervention: Path, output: Annotated[Path, typer.Option()]) -> None:
+def transform_command(
+    run: Path,
+    episode_id: str,
+    intervention: Path,
+    output: Annotated[Path, typer.Option(help="Output JSON file for the verified parent/child episode pair.")],
+) -> None:
     """Check a counterfactual or candidate-order rewrite and save its verified parent/child pair."""
     from decision_forge.pipeline import load_run_project
     from decision_forge.transformations import Intervention, transform_episode
@@ -504,15 +554,18 @@ def transform_command(run: Path, episode_id: str, intervention: Path, output: An
 @app.command("plan-recipe")
 def plan_recipe_command(
     spec: Path,
-    output: Annotated[Path, typer.Option("--output", "-o")],
-    mode: str = "uniform_cells",
-    per_cell: int = 50,
-    total: int | None = None,
-    stratum: Annotated[list[str] | None, typer.Option(help="Restrict planning to a stratum.")] = None,
+    output: Annotated[Path, typer.Option("--output", "-o", help="Output directory for the recipe plan.")],
+    mode: Annotated[str, typer.Option(help="Quota planning mode: uniform_cells or explicit.")] = "uniform_cells",
+    per_cell: Annotated[int, typer.Option(help="Target examples per cell in uniform_cells mode.")] = 50,
+    total: Annotated[int | None, typer.Option(help="Optional total example budget across cells.")] = None,
+    stratum: Annotated[
+        list[str] | None,
+        typer.Option(help="Restrict planning to a stratum: routine, boundary, change, or feedback."),
+    ] = None,
     targets: Annotated[Path | None, typer.Option(help="JSON list of explicit distribution targets.")] = None,
     base_url: Annotated[str | None, typer.Option(help="Optional advisor model endpoint.")] = None,
     model: Annotated[str | None, typer.Option(help="Optional advisor model name.")] = None,
-    states_per_call: int = 8,
+    states_per_call: Annotated[int, typer.Option(help="Synthesized states to request per expansion call.")] = 8,
 ) -> None:
     """Plan exact per-cell quotas from the measured deterministic pool, offline by default."""
     from decision_forge.models import DistributionTarget
@@ -613,7 +666,13 @@ def expand_command(
 
 
 @app.command("dedup")
-def dedup_command(run: Path, output: Path | None = None, threshold: float = NEAR_DUPLICATE_THRESHOLD) -> None:
+def dedup_command(
+    run: Path,
+    output: Annotated[Path | None, typer.Option(help="Write the deduplication report JSON to this file.")] = None,
+    threshold: Annotated[
+        float, typer.Option(help="Presentation similarity threshold in (0, 1] above which duplicates are flagged.")
+    ] = NEAR_DUPLICATE_THRESHOLD,
+) -> None:
     """Report duplicate inputs and held-out leaks in a completed run."""
     from decision_forge.dedup import find_duplicates
 
