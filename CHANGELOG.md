@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Add a `--version` option that prints the installed version, alongside the existing `version` command (#70).
+
 ## 0.4.0
 
 Version 0.4.0 adds `audit-trace`, which replays what agents actually did against the declared policy,

@@ -30,6 +30,28 @@ from decision_forge.traces import audit_trace, load_mapping, read_trace
 app = typer.Typer(no_args_is_help=True, help="Compile organizational workflows into verifiable decision data.")
 
 
+def _print_version(value: bool) -> bool:
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+    return value
+
+
+@app.callback()
+def main(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            help="Print the installed version and exit.",
+            is_eager=True,
+            callback=_print_version,
+        ),
+    ] = False,
+) -> None:
+    pass
+
+
 def display(value: object) -> None:
     typer.echo(json.dumps(value, indent=2, ensure_ascii=False))
 
