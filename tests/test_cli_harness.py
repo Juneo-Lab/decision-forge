@@ -4,10 +4,25 @@ import tomllib
 import pytest
 from typer.testing import CliRunner
 
+from decision_forge import __version__
 from decision_forge.cli import app
 from decision_forge.harness import export_harbor, replay
 from decision_forge.io import write_json
 from decision_forge.pipeline import build, load_run
+
+
+@pytest.mark.parametrize("arguments", [["version"], ["--version"]])
+def test_cli_prints_version(arguments):
+    result = CliRunner().invoke(app, arguments)
+    assert result.exit_code == 0
+    assert result.output.strip() == __version__
+
+
+def test_cli_without_arguments_still_prints_help():
+    result = CliRunner().invoke(app, [])
+    assert result.exit_code == 2
+    assert "Usage:" in result.output
+    assert "Commands" in result.output
 
 
 def test_cli_full_offline_workflow(example_path, tmp_path):
