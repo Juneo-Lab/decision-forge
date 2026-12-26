@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a fictional expense approval example with five rules and a locked split for each travel item.
+
 ## 0.4.0
 
 Version 0.4.0 adds `audit-trace`, which replays what agents actually did against the declared policy,
