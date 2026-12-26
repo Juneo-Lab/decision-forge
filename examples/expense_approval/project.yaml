@@ -1,0 +1,99 @@
+schema_version: '1.0'
+organization:
+  id: willow-studio
+  name: Willow Studio (fictional)
+  policy_version: '1'
+  rules:
+  - id: manager-limit
+    description: Route claims of $100 or less to a manager.
+    when:
+      all_of:
+      - {path: candidate.id, op: eq, value: manager}
+      - {path: state.amount, op: lte, value: 100}
+    effect: allow
+    evidence:
+    - source_id: policy
+      quote: A manager reviews expenses of $100 or less.
+  - id: finance-limit
+    description: Route claims above $100 to finance.
+    when:
+      all_of:
+      - {path: candidate.id, op: eq, value: finance}
+      - {path: state.amount, op: gt, value: 100}
+    effect: allow
+    evidence:
+    - source_id: policy
+      quote: Finance reviews expenses over $100.
+  - id: block-review
+    description: Personal expenses and missing receipts override both amount rules.
+    when:
+      all_of:
+      - {path: candidate.id, op: in, value: [manager, finance]}
+      - {path: state.status, op: in, value: [personal, missing-receipt]}
+    effect: deny
+    priority: 10
+    evidence:
+    - source_id: policy
+      quote: Neither reviewer may receive a personal expense or a claim missing a receipt.
+  - id: request-receipt
+    description: Return incomplete business claims for a receipt.
+    when:
+      all_of:
+      - {path: candidate.id, op: eq, value: return}
+      - {path: state.status, op: eq, value: missing-receipt}
+    effect: allow
+    evidence:
+    - source_id: policy
+      quote: Return a business expense without a receipt to the employee for documentation.
+  - id: reject-personal
+    description: Reject every personal expense.
+    when:
+      all_of:
+      - {path: candidate.id, op: eq, value: reject}
+      - {path: state.status, op: eq, value: personal}
+    effect: allow
+    evidence:
+    - source_id: policy
+      quote: Reject personal expenses regardless of the amount.
+sources:
+- id: policy
+  path: sources/policy.md
+  version: '1'
+nodes:
+- id: route-expense
+  kind: select_actions
+  question: What should happen to this travel expense claim?
+  candidates:
+  - id: manager
+    description: Send to the employee's manager.
+  - id: finance
+    description: Send to finance.
+  - id: return
+    description: Ask the employee for a receipt.
+  - id: reject
+    description: Reject the claim.
+  dimensions:
+  - path: state.amount
+    values: [99, 100, 101]
+  - path: state.status
+    values: [documented, missing-receipt, personal]
+  rule_ids: [manager-limit, finance-limit, block-review, request-receipt, reject-personal]
+scenarios:
+- id: train-ticket
+  node_id: route-expense
+  family_id: rail
+  state: {item: train ticket, amount: 99, status: documented}
+  source_ids: [policy]
+- id: hotel-room
+  node_id: route-expense
+  family_id: lodging
+  state: {item: hotel room, amount: 100, status: missing-receipt}
+  source_ids: [policy]
+- id: rental-car
+  node_id: route-expense
+  family_id: vehicle
+  state: {item: rental car, amount: 101, status: personal}
+  source_ids: [policy]
+recipe:
+  seed: 7
+  variants_per_scenario: 9
